@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.client-temp/
+
+# Environment — CONTAINS SECRETS
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Audio — large binary files
+audio/
+*.mp3
+*.mp4
+*.m4a
+*.wav
+*.ogg
+*.webm
+*.tmp
+
+# Cache
+.cache/
+
+# Rust / Cargo
+/target
+debug/
+**/*.rs.bk
+*.pdb
+
+# Old public HTML (now React SPA builds here)
+server/public/index.html
+server/public/detail.html
+server/public/assets/
+
+# MCP / config
+*.mcp.json
+
+# Utility scripts (may contain credentials)
+server/_*.mjs

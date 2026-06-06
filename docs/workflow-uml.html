@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BiliGet — 项目 UML 工作流</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #d2991d;
+    --red: #f85149;
+    --purple: #a371f7;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  .container { max-width: 1200px; margin: 0 auto; padding: 40px 24px; }
+
+  /* Hero */
+  .hero {
+    text-align: center;
+    padding: 60px 0 50px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 50px;
+  }
+  .hero h1 {
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+  }
+  .hero .subtitle {
+    color: var(--muted);
+    font-size: 1.05rem;
+  }
+  .hero .badges {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+
+  /* Section */
+  .section { margin-bottom: 60px; }
+  .section-title {
+    font-size: 1.35rem;
+    font-weight: 600;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  /* Diagram wrapper */
+  .diagram-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px 24px;
+    overflow-x: auto;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 32px 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+    border-top: 1px solid var(--border);
+    margin-top: 50px;
+  }
+
+  @media (max-width: 768px) {
+    .hero h1 { font-size: 1.6rem; }
+    .diagram-wrap { padding: 16px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>BiliGet 项目工作流 UML</h1>
+    <p class="subtitle">B站视频 → 音频下载 → 云端转写 → 结果回看 · 全链路可视化</p>
+    <div class="badges">
+      <span class="badge">Node.js / Express</span>
+      <span class="badge">React SPA</span>
+      <span class="badge">火山引擎 TOS</span>
+      <span class="badge">豆包大模型 ASR</span>
+      <span class="badge">yt-dlp + FFmpeg</span>
+    </div>
+  </div>
+
+  <!-- 1. Architecture Overview -->
+  <div class="section">
+    <div class="section-title">
+      <span class="num">1</span> 系统架构总览
+    </div>
+    <div class="diagram-wrap">
+      <pre class="mermaid">
+graph TB
+    subgraph Client["  浏览器前端"]
+        UI["React SPA<br/>App.tsx + DetailPage"]
+    end
+
+    subgraph Server["  Express 服务器 :3721"]
+        API["REST API<br/>/api/download<br/>/api/tasks<br/>/api/audio/*"]
+        DL["下载引擎<br/>downloader.ts"]
+        TS["转写引擎<br/>transcribe.ts"]
+        STORE["任务持久化<br/>taskstore.ts<br/>.tasks.json"]
+        TCACHE["转写缓存<br/>transcriptStore.ts"]
+    end
+
+    subgraph External["  外部服务"]
+        BILI["B站 CDN<br/>bilibili.com"]
+        TOS_OBJ["火山引擎 TOS<br/>对象存储"]
+        SPEECH["豆包大模型 ASR<br/>录音文件识别 2.0"]
+    end
+
+    subgraph Local["  本地文件系统"]
+        AUDIO_DIR["audio/日期/视频名.mp3"]
+        CACHE_DIR[".cache/transcripts/*.json"]
+        TASK_JSON[".tasks.json"]
+    end
+
+    UI -->|"POST /api/download"| API
+    UI -->|"GET /api/tasks (轮询)"| API
+    UI -->|"GET /api/tasks/:id"| API
+    UI -->|"GET /api/audio/日期/文件.mp3"| API
+    API --> DL
+    API --> STORE
+    API --> TCACHE
+    DL -->|"yt-dlp"| BILI
+    DL -->|"FFmpeg"| AUDIO_DIR
+    DL -->|"上传"| TOS_OBJ
+    DL -->|"预签名 URL"| SPEECH
+    DL --> TS
+    TS --> SPEECH
+    TS -->|"保存原始结果"| AUDIO_DIR
+    TS -->|"上传转写"| TOS_OBJ
+    TCACHE --> CACHE_DIR
+    TCACHE --> TOS_OBJ
+    STORE --> TASK_JSON
+    TOS_OBJ -->|"预签名 URL → 下载"| DL
+
+    style Client fill:#0d419d,stroke:#58a6ff,color:#fff
+    style Server fill:#1a3a1a,stroke:#3fb950,color:#fff
+    style External fill:#3d1a5e,stroke:#a371f7,color:#fff
+    style Local fill:#5e3a0a,stroke:#d2991d,color:#fff
+      </pre>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-dot" style="background:#58a6ff"></span> 前端</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#3fb950"></span> Node.js 服务</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#a371f7"></span> 外部服务</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#d2991d"></span> 本地存储</span>
+    </div>
+  </div>
+
+  <!-- 2. Full Download & Transcribe Sequence -->
+  <div class="section">
+    <div class="section-title">
+      <span class="num">2</span> 核心流程 — 下载 & 转写 时序图
+    </div>
+    <div class="diagram-wrap">
+      <pre class="mermaid">
+sequenceDiagram
+    actor User as   用户
+    participant UI as React SPA
+    participant API as Express API
+    participant DL as 下载引擎
+    participant ytdl as yt-dlp
+    participant FF as FFmpeg
+    participant TOS as 火山引擎 TOS
+    participant ASR as 豆包 ASR
+    participant Cache as 转录缓存
+    participant Disk as 本地磁盘
+
+    %% 1 提交
+    User->>UI: 输入 B站 URL，点击下载
+    UI->>API: POST /api/download {url}
+    API->>DL: 创建任务，启下载流程
+    API-->>UI: {success: true, taskId}
+
+    %% 2 进度轮询
+    loop 每秒轮询
+        UI->>API: GET /api/tasks
+        API-->>UI: 任务列表 + 阶段进度 %
+    end
+
+    %% 3 解析
+    DL->>ytdl: 解析视频链接
+    ytdl-->>DL: 视频信息 (标题/BV号)
+
+    %% 4 下载
+    DL->>ytdl: 下载音频流
+    ytdl->>Disk: 写入临时文件 .temp/
+
+    %% 5 转码
+    DL->>FF: ffmpeg 转 MP3
+    FF->>Disk: audio/日期/标题.mp3
+
+    %% 6 上传
+    DL->>TOS: 上传 MP3
+    TOS-->>DL: objectKey
+
+    %% 7 预签名
+    DL->>TOS: 生成预签名 URL (2h)
+    TOS-->>DL: signedUrl
+
+    %% 8 语音转写
+    DL->>ASR: 提交转写 (signedUrl)
+    ASR-->>DL: taskId
+    loop 3秒轮询
+        DL->>ASR: 查询结果
+    end
+    ASR-->>DL: 完整转写 (utterances + speaker + time + lang)
+
+    %% 9 存储结果
+    DL->>Disk: 保存 _transcript.json + .txt
+    DL->>TOS: 上传 transcribe/日期/*.json
+    DL->>Cache: cacheTranscript()
+    Cache->>Disk: .cache/transcripts/*.json
+
+    %% 10 完成
+    DL-->>API: result (title/file/transcript)
+    API->>Disk: 持久化到 .tasks.json
+    API-->>UI: 任务标记为 completed
+
+    opt 用户打开详情页
+        User->>UI: 点击已完成任务
+        UI->>API: GET /api/tasks/:id
+        API->>Cache: getTranscript()
+        Cache-->>API: 转录数据 (缓存 → TOS)
+        API-->>UI: 完整任务 + 分句 utterances
+        UI->>API: GET /api/audio/日期/文件.mp3
+        API-->>UI: 音频流
+        UI-->>User: 播放音频 + 高亮当前句
+    end
+      </pre>
+    </div>
+  </div>
+
+  <!-- 3. Data Flow -->
+  <div class="section">
+    <div class="section-title">
+      <span class="num">3</span> 数据流向 & 缓存策略
+    </div>
+    <div class="diagram-wrap">
+      <pre class="mermaid">
+flowchart LR
+    subgraph Source["数据来源"]
+        A["B站视频<br/>BV1PVsrekEPE"]
+    end
+
+    subgraph Process["处理链路"]
+        B["yt-dlp<br/>下载音频流"]
+        C["FFmpeg<br/>转为 MP3"]
+        D["TOS<br/>存储 MP3"]
+        E["豆包 ASR<br/>录音转文字"]
+    end
+
+    subgraph Artifacts["产出物"]
+        F["audio/日期/视频名.mp3"]
+        G["audio/日期/视频名_transcript.json"]
+        H["audio/日期/视频名_transcript.txt"]
+    end
+
+    subgraph Cloud["云端同步"]
+        I["TOS: audio-bilibili/*.mp3"]
+        J["TOS: transcribe/*_transcript.json"]
+    end
+
+    subgraph CacheLayer["缓存层"]
+        K[".tasks.json<br/>任务元数据"]
+        L[".cache/transcripts/<br/>标准化的转写 JSON"]
+    end
+
+    subgraph UI_read["前端读取"]
+        M["任务列表<br/>GET /api/tasks"]
+        N["详情页<br/>GET /api/tasks/:id"]
+        O["音频播放<br/>GET /api/audio/日期/文件"]
+    end
+
+    A --> B --> C --> D --> E
+    C --> F
+    E --> G --> H
+    E -->|"上传"| J
+    F -->|"上传"| I
+
+    G -.->|"系统启动<br/>自动发现"| K
+    J -.->|"按需拉取"| L
+    G -.->|"标准化后"| L
+
+    K --> M
+    K --> N
+    L --> N
+    F --> O
+    I -.->|"预签名 URL<br/>下载回本地"| F
+
+    style Source fill:#0d419d,stroke:#58a6ff,color:#fff
+    style Process fill:#1a3a1a,stroke:#3fb950,color:#fff
+    style Artifacts fill:#5e3a0a,stroke:#d2991d,color:#fff
+    style Cloud fill:#3d1a5e,stroke:#a371f7,color:#fff
+    style CacheLayer fill:#2d2d2d,stroke:#8b949e,color:#fff
+    style UI_read fill:#4d1818,stroke:#f85149,color:#fff
+      </pre>
+    </div>
+  </div>
+
+  <!-- 4. Component Class Diagram -->
+  <div class="section">
+    <div class="section-title">
+      <span class="num">4</span> 服务端模块依赖 & 类图
+    </div>
+    <div class="diagram-wrap">
+      <pre class="mermaid">
+classDiagram
+    class index_ts {
+        +express app
+        +startServer()
+        GET /api/tasks
+        POST /api/download
+        GET /api/tasks/:id
+        GET /api/audio/:dateDir/:fileName
+    }
+
+    class downloader_ts {
+        +downloadBiliAudio(url, onPhase, onProgress)
+        +setTosSyncEnabled(bool)
+        -getTempDir()
+    }
+
+    class transcribe_ts {
+        +transcribeAudio(audioUrl, localDir, fileName)
+        -submitTranscribe()
+        -pollTranscribe()
+        -saveToLocal()
+    }
+
+    class taskstore_ts {
+        +initStore()
+        +createTask(url) TaskEntry
+        +updateTaskPhase(id, status, phaseId, %%, msg)
+        +setTaskResult(id, result)
+        +setTaskError(id, error)
+        +getTask(id) TaskEntry
+        +getAllTasks() TaskEntry[]
+        -saveToFile()
+        -loadFromFile()
+        -scanLocalFiles()
+    }
+
+    class transcriptStore_ts {
+        +getTranscript(dateDir, fileName) TranscriptData
+        +cacheTranscript(dateDir, fileName, data)
+        -loadFromLocalCache()
+        -saveToLocalCache()
+        -loadFromTos()
+    }
+
+    class tos_ts {
+        +uploadToTos(filePath, dateDir, fileName)
+        +downloadFromTos(objectKey, localPath)
+        +getFromTos(objectKey) string
+        +getPresignedAudioUrl(objectKey) string
+        +listTosFiles(prefix) TOSFile[]
+        +checkTosConnection() boolean
+    }
+
+    class config_ts {
+        +loadConfig() AppConfig
+        TosConfig
+        SpeechConfig
+    }
+
+    index_ts --> downloader_ts : 调用
+    index_ts --> taskstore_ts : 管理任务
+    index_ts --> transcriptStore_ts : 查询转写
+    downloader_ts --> transcribe_ts : 转写音频
+    downloader_ts --> transcriptStore_ts : 缓存转写
+    downloader_ts --> tos_ts : 上传/下载
+    transcriptStore_ts --> tos_ts : 云端查询
+    transcribe_ts --> tos_ts : 上传转写结果
+    taskstore_ts --> config_ts : 获取路径配置
+    tos_ts --> config_ts : 获取凭据
+      </pre>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span style="color:var(--muted)">箭头方向:</span> A → B 表示 A 依赖/调用 B</span>
+    </div>
+  </div>
+
+  <!-- 5. Task Lifecycle State Machine -->
+  <div class="section">
+    <div class="section-title">
+      <span class="num">5</span> 任务生命周期状态机
+    </div>
+    <div class="diagram-wrap">
+      <pre class="mermaid">
+stateDiagram-v2
+    [*] --> parsing : 提交 URL
+    parsing --> downloading : 链接解析完成
+    parsing --> failed : 解析失败
+
+    downloading --> converting : 音频下载完成
+    downloading --> failed : 下载失败 / 版权限制
+
+    converting --> uploading : FFmpeg 转换完成
+    converting --> failed : 转码失败
+
+    uploading --> transcribing : MP3 已上传 TOS
+    uploading --> transcribing : 跳过 TOS → 直接转写
+    uploading --> failed : 上传失败
+
+    transcribing --> completed : 转写完成 (缓存结果)
+    transcribing --> completed : 转写失败 → 音频仍可用
+    transcribing --> failed : 致命错误
+
+    completed --> [*] : 查看详情 / 播放音频
+    failed --> [*] : 删除 / 重试
+
+    note right of parsing
+        阶段 1/5
+        yt-dlp 提取视频信息
+    end note
+    note right of downloading
+        阶段 2/5
+        下载最佳音频流 (m4a)
+    end note
+    note right of converting
+        阶段 3/5
+        ffmpeg → MP3 320k
+    end note
+    note right of uploading
+        阶段 4/5
+        上传到 TOS / 本地
+    end note
+    note right of transcribing
+        阶段 5/5
+        豆包 ASR 语音识别
+        含 speaker + time + lang
+    end note
+      </pre>
+    </div>
+  </div>
+
+  <!-- 6. Transcript Cache Resolution -->
+  <div class="section">
+    <div class="section-title">
+      <span class="num">6</span> 转写缓存解析流程
+    </div>
+    <div class="diagram-wrap">
+      <pre class="mermaid">
+flowchart TD
+    START(["GET /api/tasks/:id"]) --> CHECK{"task.result<br/>.transcript<br/>存在?"}
+
+    CHECK -->|"YES"| RETURN["直接返回<br/>含完整 utterances"]
+    CHECK -->|"NO"| CACHE{"检查本地<br/>.cache/transcripts/<br/>存在?"}
+
+    CACHE -->|"HIT"| HYDRATE1["解析 JSON<br/>提取 utterences"]
+    CACHE -->|"MISS"| LEGACY{"检查原始文件<br/>audio/日期/<br/>*_transcript.json?"}
+
+    LEGACY -->|"HIT"| NORMALIZE["标准化格式<br/>回写 .cache/"]
+    LEGACY -->|"MISS"| TOS_FETCH["TOS 查询<br/>GET transcribe/日期/*.json"]
+
+    TOS_FETCH -->|"成功"| TOS_SAVE["回写本地<br/>.cache/ + 本地目录"]
+    TOS_FETCH -->|"失败"| EMPTY["返回空<br/>{utterances: []}"]
+
+    NORMALIZE --> HYDRATE1
+    TOS_SAVE --> HYDRATE1
+
+    HYDRATE1 --> MERGE["合并到 task.result<br/>返回完整数据"]
+    RETURN --> FRONTEND(["前端渲染<br/>发言人分段 + 音频同步"])
+    MERGE --> FRONTEND
+    EMPTY --> FRONTEND
+
+    style START fill:#0d419d,stroke:#58a6ff,color:#fff
+    style FRONTEND fill:#4d1818,stroke:#f85149,color:#fff
+    style CACHE fill:#1a3a1a,stroke:#3fb950,color:#fff
+    style LEGACY fill:#5e3a0a,stroke:#d2991d,color:#fff
+    style TOS_FETCH fill:#3d1a5e,stroke:#a371f7,color:#fff
+      </pre>
+    </div>
+  </div>
+
+  <div class="footer">
+    BiliGet · 6 张 UML 图 · 由 Mermaid.js 渲染 · 生成于 2026-06-04
+  </div>
+
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      primaryColor: '#1f6feb',
+      primaryTextColor: '#e6edf3',
+      primaryBorderColor: '#58a6ff',
+      lineColor: '#8b949e',
+      secondaryColor: '#238636',
+      tertiaryColor: '#8957e5',
+      background: '#161b22',
+      mainBkg: '#161b22',
+      actorBorder: '#58a6ff',
+      actorBkg: '#1f6feb',
+      actorTextColor: '#fff',
+      actorLineColor: '#8b949e',
+      signalColor: '#e6edf3',
+      signalTextColor: '#e6edf3',
+      labelBoxBorderColor: '#30363d',
+      labelTextColor: '#e6edf3',
+      loopTextColor: '#e6edf3',
+      noteBorderColor: '#30363d',
+      noteBkgColor: '#1c2128',
+      noteTextColor: '#8b949e',
+      activationBorderColor: '#8b949e',
+      activationBkgColor: '#1c2128',
+      sequenceNumberColor: '#0d1117',
+    },
+    sequence: {
+      showSequenceNumbers: false,
+      actorMargin: 50,
+      boxMargin: 10,
+      messageMargin: 40,
+    },
+    flowchart: {
+      htmlLabels: true,
+      curve: 'basis',
+      padding: 20,
+    },
+  });
+</script>
+
+</body>
+</html>
